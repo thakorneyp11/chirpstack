@@ -105,6 +105,12 @@
     tower-http = { version = "0.7", features = ["trace", "auth"] }
     http = "1.5"
     http-body = "1.0"
+    prost-reflect = { version = "0.16", features = ["serde"] }
+    rmcp = { version = "3.13", default-features = false, features = [
+      "server",
+      "macros",
+      "transport-streamable-http-server",
+    ] }
 
     # Date & time
     chrono = { version = "0.4", features = ["serde"] }

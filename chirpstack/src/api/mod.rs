@@ -56,6 +56,7 @@ pub mod gateway;
 mod grpc_multiplex;
 pub mod helpers;
 pub mod internal;
+pub mod mcp;
 pub mod monitoring;
 pub mod multicast;
 pub mod oauth2;
@@ -110,7 +111,9 @@ pub async fn setup() -> Result<()> {
         .route("/auth/oidc/login", get(oidc::login_handler))
         .route("/auth/oidc/callback", get(oidc::callback_handler))
         .route("/auth/oauth2/login", get(oauth2::login_handler))
-        .route("/auth/oauth2/callback", get(oauth2::callback_handler))
+        .route("/auth/oauth2/callback", get(oauth2::callback_handler));
+
+    let web = mcp::merge_into(web, &conf.api.mcp)
         .fallback(service_static_handler)
         .into_service()
         .map_response(|r| r.map(tonic::body::Body::new));
