@@ -104,6 +104,13 @@
   #   openssl rand -base64 32
   secret = "you-must-replace-this"
 
+  # Model Context Protocol (MCP) endpoint (served at /mcp), for AI clients.
+  # Requests use the same Bearer tokens and permissions as the gRPC API.
+  [api.mcp]
+    enabled = false
+    allow_writes = false
+    allowed_hosts = ["localhost", "127.0.0.1", "::1"]
+
 
 [integration]
   enabled = ["mqtt"]

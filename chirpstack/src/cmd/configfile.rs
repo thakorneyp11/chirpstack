@@ -3,6 +3,11 @@ use handlebars::Handlebars;
 use super::super::config;
 
 pub fn run() {
+    let conf = config::get();
+    println!("{}", render(&conf));
+}
+
+fn render(conf: &config::Configuration) -> String {
     let template = r#"
 # Logging configuration
 [logging]
@@ -168,6 +173,50 @@ pub fn run() {
   # tokens. The following command can be used to generate a random secret:
   #   openssl rand -base64 32
   secret="{{ api.secret }}"
+
+  # Model Context Protocol (MCP) endpoint.
+  #
+  # When enabled, an MCP server (Streamable HTTP transport) is served at /mcp
+  # on the API interface, so that AI clients can query ChirpStack. Requests
+  # must carry the same "Authorization: Bearer <token>" as the gRPC API (an
+  # API key or user token), and every tool is subject to the same permissions
+  # as the corresponding API method. Use a tenant API key, preferably a
+  # read-only one, rather than an admin key.
+  [api.mcp]
+
+    # Enable the MCP endpoint.
+    enabled={{ api.mcp.enabled }}
+
+    # Allow write tools.
+    #
+    # When disabled, only read tools are exposed. When enabled, the tools to
+    # enqueue a device downlink and to flush a device queue are exposed too.
+    allow_writes={{ api.mcp.allow_writes }}
+
+    # Allowed Host header values.
+    #
+    # Protects against DNS rebinding. Add the hostname(s) under which the API
+    # is reachable, optionally with port (e.g. "chirpstack.example.com" or
+    # "chirpstack.example.com:8080"). An empty list allows any Host.
+    allowed_hosts=[
+      {{#each api.mcp.allowed_hosts}}
+      "{{this}}",
+      {{/each}}
+    ]
+
+    # Allowed Origin header values.
+    #
+    # Requests carrying an Origin header (i.e. from a browser) are rejected,
+    # unless the origin is listed here, e.g. "https://app.example.com:443".
+    # Requests without an Origin header (CLI and desktop clients) are allowed.
+    allowed_origins=[
+      {{#each api.mcp.allowed_origins}}
+      "{{this}}",
+      {{/each}}
+    ]
+
+    # Max. number of items returned by a list tool.
+    max_list_limit={{ api.mcp.max_list_limit }}
 
 
 # Global gateway configuration.
@@ -1166,10 +1215,48 @@ pub fn run() {
 
     let mut reg = Handlebars::new();
     reg.register_escape_fn(|s| s.to_string().replace('"', r#"\""#));
-    let conf = config::get();
-    println!(
-        "{}",
-        reg.render_template(template, &conf)
-            .expect("render configfile error")
-    );
+    reg.render_template(template, conf)
+        .expect("render configfile error")
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn test_render_api_mcp() {
+        let mut conf = config::Configuration::default();
+        conf.api.mcp.enabled = true;
+        conf.api.mcp.allow_writes = true;
+        conf.api.mcp.allowed_hosts = vec!["chirpstack.example.com:8080".into()];
+        conf.api.mcp.allowed_origins = vec!["https://app.example.com:443".into()];
+        conf.api.mcp.max_list_limit = 25;
+
+        // Only the [api] section is parsed, as it is the section under test.
+        let out = render(&conf);
+        let start = out.find("[api]\n").unwrap();
+        let end = out[start..].find("\n[gateway]").unwrap() + start;
+        let parsed: config::Configuration = toml::from_str(&out[start..end]).unwrap();
+
+        assert!(parsed.api.mcp.enabled);
+        assert!(parsed.api.mcp.allow_writes);
+        assert_eq!(
+            vec!["chirpstack.example.com:8080".to_string()],
+            parsed.api.mcp.allowed_hosts
+        );
+        assert_eq!(
+            vec!["https://app.example.com:443".to_string()],
+            parsed.api.mcp.allowed_origins
+        );
+        assert_eq!(25, parsed.api.mcp.max_list_limit);
+    }
+
+    #[test]
+    fn test_api_mcp_defaults() {
+        let conf: config::Configuration = toml::from_str("").unwrap();
+        assert!(!conf.api.mcp.enabled);
+        assert!(!conf.api.mcp.allow_writes);
+        assert_eq!(100, conf.api.mcp.max_list_limit);
+        assert!(conf.api.mcp.allowed_origins.is_empty());
+    }
 }

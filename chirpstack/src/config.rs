@@ -125,6 +125,7 @@ impl Default for Sqlite {
 pub struct Api {
     pub bind: String,
     pub secret: String,
+    pub mcp: ApiMcp,
 }
 
 impl Default for Api {
@@ -132,6 +133,29 @@ impl Default for Api {
         Api {
             bind: "0.0.0.0:8080".into(),
             secret: "".into(),
+            mcp: Default::default(),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(default)]
+pub struct ApiMcp {
+    pub enabled: bool,
+    pub allow_writes: bool,
+    pub allowed_hosts: Vec<String>,
+    pub allowed_origins: Vec<String>,
+    pub max_list_limit: u32,
+}
+
+impl Default for ApiMcp {
+    fn default() -> Self {
+        ApiMcp {
+            enabled: false,
+            allow_writes: false,
+            allowed_hosts: vec!["localhost".into(), "127.0.0.1".into(), "::1".into()],
+            allowed_origins: vec![],
+            max_list_limit: 100,
         }
     }
 }
